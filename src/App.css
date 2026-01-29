@@ -1,0 +1,207 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f3f4f6;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+}
+
+.panel {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.panelHeader {
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fafafa;
+}
+
+.title {
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.panelBody {
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.vars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.vars label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #111827;
+}
+
+.vars input {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  outline: none;
+  font-size: 13px;
+}
+
+.vars input:focus {
+  border-color: #111827;
+}
+
+.span2 {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+}
+
+textarea {
+  min-height: 240px;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  outline: none;
+}
+
+textarea:focus {
+  border-color: #111827;
+}
+
+.preview {
+  width: 100%;
+  height: 660px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+
+
+
+/* --- RichTextEditor (TipTap) --- */
+.rte {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.rteToolbar {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fafafa;
+  flex-wrap: wrap;
+}
+
+.rteToolbar button {
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.rteToolbar button.active {
+  border-color: #111827;
+}
+
+.rteToolbar .sep {
+  width: 1px;
+  background: #e5e7eb;
+  margin: 0 2px;
+}
+
+.rteEditor {
+  padding: 12px;
+  min-height: 120px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* o TipTap usa ProseMirror por baixo */
+.rteEditor .ProseMirror {
+  outline: none;
+  min-height: 120px;
+}
+
+.rteEditor p {
+  margin: 0 0 10px;
+}
+
+
+.fieldRow {
+  border: 1px solid #eef0f6;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+}
+
+.fieldRowHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.fieldRowTitle {
+  font-weight: 800;
+  font-size: 12px;
+  color: #111827;
+}
+
+.fieldRowHeader select {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  font-weight: 700;
+  font-size: 12px;
+}
