@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import "./App.css";
-import RichTextEditor from '../src/components/RichTextEditor'
+import RichTextEditor from "../src/components/RichTextEditor";
 
-type FieldType = "text" | "textarea" | "url" | "money" | "image" | "richtext"
+type FieldType = "text" | "textarea" | "url" | "money" | "image" | "richtext";
 type FieldDef = {
   key: string;
   label: string;
@@ -12,8 +12,13 @@ type FieldDef = {
 };
 
 type Vars = Record<string, string>;
+type FieldConfig = Record<string, FieldType>;
 
-
+type DetectedFieldMeta = {
+  key: string;
+  fixedType: FieldType; // tipo default e/ou imposto
+  allowOverride: boolean; // se false, NÃO mostra dropdown
+};
 
 // 1) Extrai placeholders do HTML ({{nome}}, {{logoUrl}}, etc.)
 function extractPlaceholders(html: string): string[] {
@@ -24,10 +29,11 @@ function extractPlaceholders(html: string): string[] {
   return Array.from(set).sort();
 }
 
-// 2) Heurística simples para tipo de campo (você pode ajustar depois)
+// Mantive sua heurística como fallback
 function inferFieldType(key: string): FieldType {
   const k = key.toLowerCase();
-  if (k.includes("logo") || k.includes("img") || k.includes("image") || k.endsWith("url") && k.includes("logo")) return "image";
+  if ((k.includes("logo") || k.includes("img") || k.includes("image") || k.includes("hero")) && k.includes("url")) return "image";
+  if (k.includes("logo") || k.includes("img") || k.includes("image") || k.includes("hero")) return "image";
   if (k.includes("url") || k.includes("link")) return "url";
   if (k.includes("valor") || k.includes("price") || k.includes("preco")) return "money";
   if (k.includes("desc") || k.includes("texto") || k.includes("mensagem") || k.includes("subheadline")) return "richtext";
@@ -56,6 +62,99 @@ function fileToBase64(file: File): Promise<string> {
     r.onerror = reject;
     r.readAsDataURL(file);
   });
+}
+
+/**
+ * Detecta o CONTEXTO real do placeholder no HTML:
+ * - se estiver em <img src="{{x}}"> => image, LOCKED
+ * - se estiver em href => url, LOCKED
+ * - se estiver em conteúdo de tag (innerHTML) => richtext (default)
+ * - fallback => inferFieldType
+ */
+function detectFieldsFromHtml(html: string): Record<string, DetectedFieldMeta> {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+
+  const re = /\{\{\s*([\w.-]+)\s*\}\}/g;
+  const meta: Record<string, DetectedFieldMeta> = {};
+
+  const rank = (t: FieldType) => (t === "image" ? 4 : t === "url" ? 3 : t === "richtext" ? 2 : 1);
+
+  const ensure = (key: string, fixedType: FieldType, allowOverride: boolean) => {
+    const prev = meta[key];
+    if (!prev) {
+      meta[key] = { key, fixedType, allowOverride };
+      return;
+    }
+
+    // se o novo contexto for mais restritivo, substitui
+    if (rank(fixedType) > rank(prev.fixedType)) {
+      meta[key] = { key, fixedType, allowOverride };
+      return;
+    }
+
+    // se for igual, qualquer lock prevalece
+    if (rank(fixedType) === rank(prev.fixedType)) {
+      meta[key] = { key, fixedType: prev.fixedType, allowOverride: prev.allowOverride && allowOverride };
+    }
+  };
+
+  const allEls = Array.from(doc.querySelectorAll("*"));
+
+  // 1) Atributos: img src => image locked; href => url locked
+  for (const el of allEls) {
+    const tag = el.tagName.toLowerCase();
+
+    for (const attr of Array.from(el.attributes)) {
+      const attrName = attr.name.toLowerCase();
+      const val = attr.value;
+
+      re.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(val)) !== null) {
+        const key = m[1];
+
+        if (tag === "img" && (attrName === "src" || attrName === "srcset")) {
+          ensure(key, "image", false);
+        } else if (attrName === "href" || (tag === "a" && attrName === "href")) {
+          ensure(key, "url", false);
+        } else {
+          // atributos em geral: texto simples
+          ensure(key, "text", true);
+        }
+      }
+    }
+  }
+
+  // 2) Conteúdo de texto/HTML interno => richtext por default (se não for image/url)
+  for (const el of allEls) {
+    const tag = el.tagName.toLowerCase();
+    if (tag === "script" || tag === "style") continue;
+
+    const inner = el.innerHTML;
+    re.lastIndex = 0;
+
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(inner)) !== null) {
+      const key = m[1];
+
+      // se já travou como image/url, não mexe
+      if (meta[key]?.fixedType === "image" || meta[key]?.fixedType === "url") continue;
+
+      // default: richtext (mas allowOverride true, se você quiser permitir "text")
+      ensure(key, "richtext", true);
+    }
+  }
+
+  // 3) Fallback: qualquer placeholder não detectado acima
+  const allPlaceholders = extractPlaceholders(html);
+  for (const key of allPlaceholders) {
+    if (!meta[key]) {
+      ensure(key, inferFieldType(key), true);
+    }
+  }
+
+  return meta;
 }
 
 const basePreviewCss = `
@@ -92,7 +191,8 @@ const templateMarketingCard = {
     </div>
 
     <h1>{{headline}}</h1>
-    <p class="muted">{{subheadline}}</p>
+    <!-- RECOMENDADO: trocar p por div se for richtext -->
+    <div class="muted">{{subheadline}}</div>
 
     <div class="row" style="margin-top: 14px;">
       <div class="card" style="flex:1; min-width: 240px;">
@@ -109,9 +209,9 @@ const templateMarketingCard = {
       <a class="btn" href="{{ctaLink}}">{{ctaText}}</a>
     </p>
 
-    <p class="muted" style="margin-top: 18px; font-size: 12px;">
+    <div class="muted" style="margin-top: 18px; font-size: 12px;">
       {{footer}}
-    </p>
+    </div>
   </div>
 </div>
 `,
@@ -123,9 +223,9 @@ const templateMarketingCard = {
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  type FieldConfig = Record<string, FieldType>;
 
   const [fieldConfig, setFieldConfig] = useState<FieldConfig>({});
+
   // Templates (por enquanto 1)
   const [templateId, setTemplateId] = useState(templateMarketingCard.id);
   const template = templateMarketingCard; // MVP
@@ -136,14 +236,17 @@ export default function App() {
   // Detecta placeholders do HTML atual
   const placeholderKeys = useMemo(() => extractPlaceholders(html), [html]);
 
-  // Campo defs (auto + ajustável)
+  // NOVO: detecta contexto real dos placeholders
+  const fieldMetaMap = useMemo(() => detectFieldsFromHtml(html), [html]);
+
+  // Campo defs (agora vindo do detector)
   const fields: FieldDef[] = useMemo(() => {
     return placeholderKeys.map((key) => ({
       key,
       label: key,
-      type: inferFieldType(key),
+      type: fieldMetaMap[key]?.fixedType ?? inferFieldType(key),
     }));
-  }, [placeholderKeys]);
+  }, [placeholderKeys, fieldMetaMap]);
 
   // Valores preenchidos (usuário final)
   const [vars, setVars] = useState<Vars>({
@@ -155,7 +258,7 @@ export default function App() {
     ctaText: "Ver detalhes",
     ctaLink: "https://exemplo.com/pedidos/84519",
     footer: "Se você não reconhece esta ação, ignore esta mensagem.",
-    logoUrl: "", // será preenchido via upload
+    logoUrl: "", // upload
   });
 
   const setVar = (k: string, v: string) => setVars((p) => ({ ...p, [k]: v }));
@@ -175,7 +278,6 @@ export default function App() {
       return;
     }
 
-    // base64
     const b64 = await fileToBase64(file);
     setVar(key, b64);
   }
@@ -236,24 +338,35 @@ ${safe}
     URL.revokeObjectURL(url);
   }
 
-  // Se o HTML mudou e apareceu placeholder novo, garante uma entrada vazia em vars
-useEffect(() => {
-  setVars((prev) => {
-    const next = { ...prev };
-    for (const k of placeholderKeys) if (next[k] == null) next[k] = "";
-    return next;
-  });
+  // Quando HTML muda: garante vars + aplica tipos default/lockados
+  useEffect(() => {
+    setVars((prev) => {
+      const next = { ...prev };
+      for (const k of placeholderKeys) if (next[k] == null) next[k] = "";
+      return next;
+    });
 
-  setFieldConfig((prev) => {
-    const next = { ...prev };
-    for (const k of placeholderKeys) {
-      if (next[k] == null) next[k] = inferFieldType(k); // default pela heurística
-    }
-    return next;
-  });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [placeholderKeys.join("|")]);
+    setFieldConfig((prev) => {
+      const next = { ...prev };
 
+      for (const k of placeholderKeys) {
+        const meta = fieldMetaMap[k];
+        const fixed = meta?.fixedType ?? inferFieldType(k);
+        const locked = meta ? meta.allowOverride === false : false;
+
+        if (locked) {
+          // força o tipo travado: img/href etc.
+          next[k] = fixed;
+        } else if (next[k] == null) {
+          // default: richtext quando for conteúdo de texto
+          next[k] = fixed;
+        }
+      }
+
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeholderKeys.join("|"), JSON.stringify(fieldMetaMap)]);
 
   return (
     <div className="grid">
@@ -291,10 +404,14 @@ useEffect(() => {
 
             <div className="vars">
               {fields.map((f) => {
-                const type = fieldConfig[f.key] ?? f.type;
+                const meta = fieldMetaMap[f.key];
+                const locked = meta ? meta.allowOverride === false : false;
+                const fixedType = meta?.fixedType ?? f.type;
 
-                const setType = (newType: FieldType) =>
-                  setFieldConfig((p) => ({ ...p, [f.key]: newType }));
+                // se travado, usa fixedType; se não, usa config (com fallback no fixedType)
+                const type = locked ? fixedType : (fieldConfig[f.key] ?? fixedType);
+
+                const setType = (newType: FieldType) => setFieldConfig((p) => ({ ...p, [f.key]: newType }));
 
                 return (
                   <div key={f.key} className="fieldRow">
@@ -303,13 +420,19 @@ useEffect(() => {
                         {f.label} ({"{{" + f.key + "}}"})
                       </div>
 
-                      <select value={type} onChange={(e) => setType(e.target.value as FieldType)}>
-                        <option value="text">Texto</option>
-                        <option value="richtext">Rich text</option>
-                        <option value="url">URL</option>
-                        <option value="money">Dinheiro</option>
-                        <option value="image">Imagem</option>
-                      </select>
+                      {locked ? (
+                        <span className="lockedPill">
+                          {type === "image" ? "Imagem" : type === "url" ? "URL" : type}
+                        </span>
+                      ) : (
+                        <select value={type} onChange={(e) => setType(e.target.value as FieldType)}>
+                          <option value="text">Texto</option>
+                          <option value="richtext">Rich text</option>
+                          <option value="url">URL</option>
+                          <option value="money">Dinheiro</option>
+                          <option value="image">Imagem</option>
+                        </select>
+                      )}
                     </div>
 
                     {type === "image" ? (
@@ -334,7 +457,6 @@ useEffect(() => {
                   </div>
                 );
               })}
-
             </div>
           </div>
 

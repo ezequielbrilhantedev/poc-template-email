@@ -40,3 +40,14 @@
   background: #eef2ff;
   color: #1f2a7a;
 }
+
+/* App.css: adicione */
+.lockedPill{
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-weight: 800;
+  font-size: 12px;
+  border: 1px solid #e6e8ff;
+}
