@@ -77,27 +77,40 @@ function detectFieldsFromHtml(html: string): Record<string, DetectedFieldMeta> {
 
   const re = /\{\{\s*([\w.-]+)\s*\}\}/g;
   const meta: Record<string, DetectedFieldMeta> = {};
+const rank = (t: FieldType) =>
+  t === "image" ? 4 :
+  t === "url" ? 3 :
+  t === "richtext" ? 2 :
+  1;
 
-  const rank = (t: FieldType) => (t === "image" ? 4 : t === "url" ? 3 : t === "richtext" ? 2 : 1);
+// regra: se alguém travou (allowOverride=false), isso prevalece
+const lockRank = (allowOverride: boolean) => (allowOverride ? 0 : 1);
 
-  const ensure = (key: string, fixedType: FieldType, allowOverride: boolean) => {
-    const prev = meta[key];
-    if (!prev) {
-      meta[key] = { key, fixedType, allowOverride };
-      return;
-    }
+const ensure = (key: string, fixedType: FieldType, allowOverride: boolean) => {
+  const prev = meta[key];
+  if (!prev) {
+    meta[key] = { key, fixedType, allowOverride };
+    return;
+  }
 
-    // se o novo contexto for mais restritivo, substitui
-    if (rank(fixedType) > rank(prev.fixedType)) {
-      meta[key] = { key, fixedType, allowOverride };
-      return;
-    }
+  // 1) lock prevalece (false ganha de true)
+  if (lockRank(allowOverride) > lockRank(prev.allowOverride)) {
+    meta[key] = { key, fixedType, allowOverride };
+    return;
+  }
 
-    // se for igual, qualquer lock prevalece
-    if (rank(fixedType) === rank(prev.fixedType)) {
-      meta[key] = { key, fixedType: prev.fixedType, allowOverride: prev.allowOverride && allowOverride };
-    }
-  };
+  // 2) se lock for igual, aplica prioridade por tipo (image/url > richtext > text)
+  if (rank(fixedType) > rank(prev.fixedType)) {
+    meta[key] = { key, fixedType, allowOverride };
+    return;
+  }
+
+  // 3) se empatar, mantém o mais restritivo (lock) e o tipo anterior
+  if (rank(fixedType) === rank(prev.fixedType)) {
+    meta[key] = { key, fixedType: prev.fixedType, allowOverride: prev.allowOverride && allowOverride };
+  }
+};
+
 
   const allEls = Array.from(doc.querySelectorAll("*"));
 
@@ -120,7 +133,7 @@ function detectFieldsFromHtml(html: string): Record<string, DetectedFieldMeta> {
           ensure(key, "url", false);
         } else {
           // atributos em geral: texto simples
-          ensure(key, "text", true);
+          ensure(key, "text", false);
         }
       }
     }
@@ -142,7 +155,7 @@ function detectFieldsFromHtml(html: string): Record<string, DetectedFieldMeta> {
       if (meta[key]?.fixedType === "image" || meta[key]?.fixedType === "url") continue;
 
       // default: richtext (mas allowOverride true, se você quiser permitir "text")
-      ensure(key, "richtext", true);
+      ensure(key, "richtext", false);
     }
   }
 
@@ -251,7 +264,7 @@ export default function App() {
   // Valores preenchidos (usuário final)
   const [vars, setVars] = useState<Vars>({
     badge: "Pré-visualização",
-    headline: "Olá, Maria",
+    headline: "Olá, user",
     subheadline: "Seu pedido #84519 foi atualizado.",
     status: "Aprovado",
     valor: "249,90",
