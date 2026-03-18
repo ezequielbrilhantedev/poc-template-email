@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -23,8 +23,7 @@ export default function RichTextEditor({ valueHtml, onChangeHtml }: Props) {
     content: valueHtml,
     editorProps: {
       attributes: {
-        class:
-          "rteEditor", // estiliza via CSS
+        class: "rteEditor", // estiliza via CSS
       },
     },
     onUpdate: ({ editor }) => {
@@ -84,7 +83,9 @@ export default function RichTextEditor({ valueHtml, onChangeHtml }: Props) {
         <button
           type="button"
           className={editor.isActive("heading", { level: 2 }) ? "active" : ""}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 2 }).run()
+          }
         >
           H2
         </button>
@@ -92,7 +93,9 @@ export default function RichTextEditor({ valueHtml, onChangeHtml }: Props) {
         <button
           type="button"
           className={editor.isActive("heading", { level: 3 }) ? "active" : ""}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+          onClick={() =>
+            editor.chain().focus().toggleHeading({ level: 3 }).run()
+          }
         >
           H3
         </button>
@@ -117,11 +120,18 @@ export default function RichTextEditor({ valueHtml, onChangeHtml }: Props) {
 
         <span className="sep" />
 
-        <button type="button" className={editor.isActive("link") ? "active" : ""} onClick={setLink}>
+        <button
+          type="button"
+          className={editor.isActive("link") ? "active" : ""}
+          onClick={setLink}
+        >
           Link
         </button>
 
-        <button type="button" onClick={() => editor.chain().focus().unsetAllMarks().run()}>
+        <button
+          type="button"
+          onClick={() => editor.chain().focus().unsetAllMarks().run()}
+        >
           Limpar
         </button>
       </div>
